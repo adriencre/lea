@@ -1,0 +1,26 @@
+{
+  "name": "nursing-education-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Educational app for nursing students with interactive case investigations",
+  "scripts": {
+    "backend": "pnpm --filter backend dev",
+    "mobile": "pnpm --filter Lea start",
+    "db:migrate": "pnpm --filter backend db:migrate",
+    "db:seed": "pnpm --filter backend db:seed",
+    "dev": "pnpm run backend & pnpm run mobile"
+  },
+  "keywords": [
+    "nursing",
+    "education",
+    "medical",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.10.0"
+  }
+}
+
+

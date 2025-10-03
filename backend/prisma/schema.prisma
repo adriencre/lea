@@ -1,0 +1,236 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Specialty {
+  specialty_id Int     @id @default(autoincrement())
+  name         String  @unique
+  description  String?
+  cases        Case[]
+
+  @@map("specialties")
+}
+
+model Case {
+  case_id                  Int      @id @default(autoincrement())
+  title                    String
+  age                      Int
+  sex                      String
+  main_symptom             String
+  
+  // Detailed clinical data that will be revealed piece by piece
+  symptom_history          String   @db.Text
+  symptom_onset            String?  // e.g., "2 hours ago", "3 days"
+  pain_location            String?
+  pain_intensity           Int?     // 0-10 scale
+  pain_character           String?  // e.g., "crushing", "sharp"
+  
+  // Vital signs - each as separate field for granular reveal
+  blood_pressure_systolic  Int?
+  blood_pressure_diastolic Int?
+  heart_rate               Int?
+  respiratory_rate         Int?
+  temperature_celsius      Float?
+  spo2_percent             Int?
+  
+  // Pediatric specific measurements
+  weight_kg                Float?  // Weight in kg
+  height_cm                Float?  // Height in cm
+  head_circumference_cm    Float?  // Head circumference in cm
+  
+  // Physical examination
+  physical_exam_findings   String   @db.Text
+  general_appearance       String?  // e.g., "anxious", "diaphoretic"
+  cardiac_exam             String?
+  pulmonary_exam           String?
+  abdominal_exam           String?
+  neurological_exam        String?
+  skin_exam                String?
+  
+  // Lab results (can be null if not available)
+  hemoglobin               Float?
+  white_blood_cell_count   Float?
+  platelet_count           Float?
+  sodium                   Float?
+  potassium                Float?
+  creatinine               Float?
+  glucose                  Float?
+  troponin                 Float?
+  
+  // Imaging results
+  chest_xray_findings      String?  @db.Text
+  ecg_findings             String?  @db.Text
+  ct_scan_findings         String?  @db.Text
+  
+  // Expected diagnosis and management
+  correct_diagnosis        String
+  pathophysiology          String   @db.Text
+  treatment_plan           String   @db.Text
+  key_learning_points      String   @db.Text
+  
+  // Metadata
+  difficulty               String   // "easy", "medium", "hard"
+  validated                Boolean  @default(false)
+  created_at               DateTime @default(now())
+  updated_at               DateTime @updatedAt
+  
+  // Relations
+  specialty_id             Int?
+  specialty                Specialty?         @relation(fields: [specialty_id], references: [specialty_id])
+  antecedents              Antecedent[]
+  media                    Media[]
+  questions                Question[]
+  user_progress            UserProgress[]
+
+  @@map("cases")
+}
+
+model Antecedent {
+  antecedent_id Int     @id @default(autoincrement())
+  case_id       Int
+  category      String  // e.g., "medical", "surgical", "allergies", "medications"
+  description   String
+  
+  case          Case    @relation(fields: [case_id], references: [case_id], onDelete: Cascade)
+
+  @@map("antecedents")
+}
+
+model Media {
+  media_id    Int      @id @default(autoincrement())
+  case_id     Int
+  type        String   // "image", "audio", "video"
+  url         String
+  description String?
+  datakey     String?  // e.g., "chest_xray", "ecg" - for NLU matching
+  
+  case        Case     @relation(fields: [case_id], references: [case_id], onDelete: Cascade)
+
+  @@map("media")
+}
+
+model Question {
+  question_id Int      @id @default(autoincrement())
+  case_id     Int
+  text        String   @db.Text
+  explanation String   @db.Text
+  order       Int
+  
+  case        Case     @relation(fields: [case_id], references: [case_id], onDelete: Cascade)
+  options     Option[]
+
+  @@map("questions")
+}
+
+model Option {
+  option_id    Int      @id @default(autoincrement())
+  question_id  Int
+  text         String
+  is_correct   Boolean  @default(false)
+  explanation  String?  @db.Text
+  
+  question     Question @relation(fields: [question_id], references: [question_id], onDelete: Cascade)
+
+  @@map("options")
+}
+
+model User {
+  user_id       Int            @id @default(autoincrement())
+  email         String         @unique
+  username      String         @unique
+  password_hash String
+  first_name    String?
+  last_name     String?
+  role          String         @default("student") // "student", "instructor", "admin"
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+  
+  // Gamification fields
+  total_points  Int            @default(0)
+  level         Int            @default(1)
+  experience    Int            @default(0)
+  streak_days   Int            @default(0)
+  last_activity DateTime?
+  
+  // Statistics fields
+  cases_completed Int          @default(0)
+  cases_failed    Int          @default(0)
+  total_attempts  Int          @default(0)
+  
+  user_progress UserProgress[]
+  user_badges   UserBadge[]
+  achievements  Achievement[]
+
+  @@map("users")
+}
+
+model UserProgress {
+  progress_id       Int      @id @default(autoincrement())
+  user_id           Int
+  case_id           Int
+  revealed_data     Json     // Array of datakeys that have been revealed
+  messages          Json     // Chat history
+  diagnosis_attempt String?
+  is_correct        Boolean?
+  score             Int?
+  points_earned     Int      @default(0) // Points earned for this case
+  completed_at      DateTime?
+  started_at        DateTime @default(now())
+  
+  user              User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  case              Case     @relation(fields: [case_id], references: [case_id], onDelete: Cascade)
+
+  @@unique([user_id, case_id])
+  @@map("user_progress")
+}
+
+model Badge {
+  badge_id          Int      @id @default(autoincrement())
+  name              String   @unique
+  description       String
+  icon              String   // Icon name or URL
+  category          String   // "achievement", "specialty", "streak", etc.
+  requirement_type  String   // "cases_completed", "points", "streak", "specialty"
+  requirement_value Int      // Value needed to earn badge
+  points_reward     Int      @default(0)
+  created_at        DateTime @default(now())
+  
+  user_badges       UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  user_badge_id Int      @id @default(autoincrement())
+  user_id       Int
+  badge_id      Int
+  earned_at     DateTime @default(now())
+  
+  user          User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  badge         Badge    @relation(fields: [badge_id], references: [badge_id], onDelete: Cascade)
+
+  @@unique([user_id, badge_id])
+  @@map("user_badges")
+}
+
+model Achievement {
+  achievement_id    Int      @id @default(autoincrement())
+  user_id           Int
+  type              String   // "first_case", "perfect_diagnosis", "streak_7", etc.
+  title             String
+  description       String
+  points_earned     Int
+  earned_at         DateTime @default(now())
+  
+  user              User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@map("achievements")
+}

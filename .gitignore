@@ -1,0 +1,22 @@
+node_modules/
+.env
+*.log
+.DS_Store
+dist/
+build/
+
+# Backend
+backend/.env
+backend/node_modules
+backend/dist
+
+# Frontend
+Lea/node_modules
+Lea/.expo
+Lea/dist
+
+# Database
+*.db
+*.db-journal
+
+
